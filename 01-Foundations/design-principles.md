@@ -1,7 +1,7 @@
 # 设计原则 / Design Principles
 
 > 来源：`ui/theme/Design.kt`、`ui/Glass.kt`、`ui/liquid/LiquidGlass.kt` 文件头注释。
-> 六条原则是从 143 版迭代里抽出来的，每条都能追到一次具体的返工。
+> 六条原则是从 160 版迭代里抽出来的，每条都能追到一次具体的返工。
 
 ---
 

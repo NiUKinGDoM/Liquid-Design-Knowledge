@@ -107,6 +107,18 @@
   .tab.on svg{transform:translateY(-1px) scale(1.08)}
   .squash-note{font-family:var(--mono);font-size:10px;color:var(--ink3);margin-top:10px;text-align:center}
 
+  /* 2.0 新效果：颗粒 / 彩边 / 扫光 */
+  .fx-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  .fx{position:relative;height:96px;border-radius:var(--r-sub);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;border:1px solid var(--glass-line)}
+  .fx-grain{background:linear-gradient(135deg,rgba(96,165,250,.34),rgba(244,114,182,.30))}
+  .fx-grain::after{content:"";position:absolute;inset:0;opacity:.16;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+  .fx-rim{background:linear-gradient(135deg,#60A5FA,#A78BFA 50%,#F472B6);padding:2px}
+  .fx-rim .inner{width:100%;height:100%;border-radius:14px;background:var(--surface);display:grid;place-items:center}
+  .fx-sweep{background:rgba(255,255,255,.10);border:1px solid var(--glass-line)}
+  .fx-sweep::after{content:"";position:absolute;top:-60%;left:-60%;width:45%;height:220%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:rotate(18deg) translateX(-100%);transition:transform .3s cubic-bezier(.4,0,.2,1)}
+  .fx-sweep.go::after{transform:rotate(18deg) translateX(340%)}
+  .fx-note{grid-column:1/-1;font-size:11px;color:var(--ink3);font-family:var(--mono);line-height:1.7}
+
   /* 弹窗 */
   .modal-mask{position:fixed;inset:0;z-index:100;background:rgba(15,23,42,.28);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:20px}
   .modal-mask.open{display:flex}
@@ -229,6 +241,21 @@
     </div>
   </section>
 
+  <!-- 2.0 新效果 -->
+  <section class="demo glass">
+    <h2><span class="no">05b</span>backdrop 2.0：自写 AGSL 三件套</h2>
+    <p class="hint">2.0 把自写 shader 挂进库效果链。颗粒常驻、彩边仅按下、扫光画在内容之上——每条都带永久降级标记，编不过就跳过，绝不闪退。</p>
+    <div class="stage">
+      <div class="fx-grid">
+        <div class="fx fx-grain"><span style="position:relative">磨砂颗粒 · ±2%</span></div>
+        <div class="fx fx-rim"><div class="inner"><span>边缘彩边 · 仅按下</span></div></div>
+        <div class="fx fx-sweep" id="fxSweep"><span style="position:relative">按下扫光 · 点我触发</span></div>
+        <div class="fx" style="background:rgba(255,255,255,.06);border:1px dashed var(--border)"><span>三重降级标记<br><span style="font-size:10px;font-family:var(--mono);color:var(--ink3)">rim / grain / progressiveBlur</span></span></div>
+        <div class="fx-note">GLASS_GRAIN_AGSL · GLASS_RIM_CHROMA_AGSL · rememberPressSweep(onDrawFront)<br>真实 App 里靠近才看得见颗粒；此处放大以便观察。</div>
+      </div>
+    </div>
+  </section>
+
   <!-- 底栏胶囊 -->
   <section class="demo glass">
     <h2><span class="no">06</span>底栏胶囊：按住就能拖</h2>
@@ -241,7 +268,7 @@
         <div class="tab" data-i="2"><svg viewBox="0 0 24 24"><path d="M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7zm12 8v10H5V10h14z"/></svg>计划</div>
         <div class="tab" data-i="3"><svg viewBox="0 0 24 24"><path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 10c4 0 7 2 7 4v2H5v-2c0-2 3-4 7-4z"/></svg>我的</div>
       </div>
-      <div class="squash-note" id="squashNote">当前：概览 · 形变上限 ±3.5% · 回弹 dampingRatio 1.0</div>
+      <div class="squash-note" id="squashNote">当前：概览 · 满压 1.5417 · stretch ±12% / squash ±5% · 回弹 damping 1.0</div>
     </div>
   </section>
 
@@ -298,16 +325,16 @@
   var bar=document.getElementById('tabbar'), pill=document.getElementById('pill'),
       tabs=[].slice.call(bar.querySelectorAll('.tab')), note=document.getElementById('squashNote'),
       cur=0, dragging=false, startX=0, moved=false;
-  function movePill(i,squash){
-    var n=tabs.length, w=100/n;
+  function movePill(i,stretch,squash){
+    var n=tabs.length;
     var base=4+(i*(bar.clientWidth-8)/n);
     var pw=(bar.clientWidth-8)/n;
     pill.style.left=base+'px';
     pill.style.width=pw+'px';
-    if(squash){pill.style.transform='scaleX('+(1+squash)+') scaleY('+(1-squash)+')';}
+    if(stretch||squash){pill.style.transform='scaleX('+(1+(stretch||0))+') scaleY('+(1-(squash||0))+')';}
     else{pill.style.transform='';}
     tabs.forEach(function(t,k){t.classList.toggle('on',k===i)});
-    note.textContent='当前：'+tabs[i].textContent.trim()+' · 形变上限 ±3.5% · 回弹 dampingRatio 1.0';
+    note.textContent='当前：'+tabs[i].textContent.trim()+' · 满压 1.5417 · stretch ±12% / squash ±5% · 回弹 damping 1.0';
   }
   function setTab(i){cur=(i+tabs.length)%tabs.length;movePill(cur,0)}
   tabs.forEach(function(t,i){t.addEventListener('click',function(){if(!moved)setTab(i);moved=false})});
@@ -317,8 +344,10 @@
     var dx=e.clientX-startX;
     if(Math.abs(dx)>8)moved=true;
     var cell=(bar.clientWidth-8)/tabs.length;
-    var squash=Math.max(-0.12,Math.min(0.12,dx/bar.clientWidth*1.6));
-    movePill(cur,squash);
+    var v=dx/bar.clientWidth*1.6;
+    var stretch=Math.max(-0.12,Math.min(0.12,v*0.09));
+    var squash=Math.max(-0.05,Math.min(0.05,v*0.035));
+    movePill(cur,stretch,squash);
   });
   function endDrag(e){
     if(!dragging)return;dragging=false;
@@ -331,6 +360,13 @@
   bar.addEventListener('pointercancel',function(){dragging=false;movePill(cur,0)});
   window.addEventListener('resize',function(){movePill(cur,0)});
   movePill(0,0);
+
+  // 2.0 扫光演示：点一下扫过，300ms 进 / 140ms 退
+  var sweep=document.getElementById('fxSweep');
+  sweep.addEventListener('click',function(){
+    sweep.classList.remove('go');void sweep.offsetWidth;sweep.classList.add('go');
+    if(navigator.vibrate)navigator.vibrate(12);
+  });
 
   // 按钮点击反馈（震动：支持则调用）
   [].slice.call(document.querySelectorAll('.btn')).forEach(function(b){

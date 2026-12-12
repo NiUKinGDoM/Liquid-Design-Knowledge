@@ -10,7 +10,10 @@
 |---|---|---|
 | `ui/theme/Design.kt` | 129 | `01-Foundations/shape-system.md`、`05-Design-Tokens/{shapes,typography}.json`、色彩语义部分 |
 | `ui/theme/Theme.kt` | 261 | `01-Foundations/color-system.md`、`typography.md`、`05-Design-Tokens/colors.json` |
-| `ui/liquid/LiquidGlass.kt` | 1401 | `02-Glass-Materials/*`、`06-Compose-Implementation/*`、`05-Design-Tokens/glass.json`、`07-Development-Rules/*` |
+| `ui/liquid/LiquidGlass.kt` | 1600+ | `02-Glass-Materials/*`、`06-Compose-Implementation/*`、`05-Design-Tokens/glass.json`、`07-Development-Rules/*` |
+| **`ui/liquid/GlassShaders.kt`** | 120 | ★新增：自写 AGSL（彩边/颗粒）→ `glass-implementations.md`、`core-parameters.md`、`glass.json` |
+| **`ui/liquid/GlassPressSweep.kt`** | 78 | ★新增：按下扫光 → `core-parameters.md`、`motion.md`、`glass.json` |
+| **`ui/liquid/GlassChipFace.kt`** | 124 | ★新增：玻璃面皮纯绘制 → `core-parameters.md`、`buttons.md` |
 | `ui/Glass.kt` | 122 | `glass-implementations.md`（glassPanel）、`03-Components/cards.md` |
 | `ui/GlassOverlay.kt` | 739 | `03-Components/dialogs.md` |
 | `ui/GlassWidgets.kt` | 402 | `03-Components/buttons.md`、`dialogs.md`、`04-Interaction/haptics.md` |
@@ -34,15 +37,23 @@
 | 玻璃四实现 | `LiquidGlass.kt` 各函数 | 成本分层 |
 | 三层 backdrop | `LiquidGlass.kt` CompositionLocal 定义 | bg/content/dialog |
 | 核心参数 | `LiquidGlass.kt` `liquidGlassSurface` 签名 | 默认值 + 注释 |
-| 效果链数值 | `LiquidGlass.kt` lens/blur/highlight 实现 | 硬编码 |
-| 四档降级 | `LiquidGlass.kt` `gpuEffectsUsable` / `lensBroken` / `forceStatic` | 能力守卫 |
-| 文字黑白 | `Theme.kt:78-103` | 用户原话 |
-| 强调色随主题 | `Theme.kt:38-65` | AccentIndigo / OnAccent |
-| 宋体内嵌 | `Theme.kt:149-174` | 实测 Serif 中文仍黑体 |
-| 字号缩放保护 | `Theme.kt:209-238` `AppTextScale` | 防内容显示不全 |
+| 效果链数值 | `LiquidGlass.kt` lens/blur/highlight + `GlassShaders.kt` | 硬编码，2.0 含自写 shader |
+| ★边缘彩边 AGSL | `GlassShaders.kt:61` `GLASS_RIM_CHROMA_AGSL` | 仅按下挂，smoothstep(0.78,1.0) |
+| ★磨砂颗粒 AGSL | `GlassShaders.kt:95` `GLASS_GRAIN_AGSL` | ±2%，胶囊关 |
+| ★按下扫光 | `GlassPressSweep.kt:32` `rememberPressSweep` | onDrawFront，300/140ms |
+| ★glassBar 面皮 | `GlassChipFace.kt:24` `drawChipFace` | 从 LiquidGlass 抽出 |
+| ★layerBlock 缩放 | `LiquidGlass.kt:305` + `AppChrome.kt:747` | 玻璃连采样内容一起缩放 |
+| ★五重降级标记 | `LiquidGlass.kt` object | lens/rim/grain/progressiveBlur/forceStatic |
+| ★自采样兜底 | `LiquidGlass.kt:360-373` | 计划页/记录页闪退根因 |
+| 文字黑白 | `Theme.kt` | 用户原话 |
+| 强调色随主题 | `Theme.kt:36-80` | AccentIndigo / OnAccent |
+| ★底栏选中蓝 | `Theme.kt:54-63` `NavActiveBlue` | 2026-12-03，用户禁紫红线 |
+| 宋体内嵌 | `Theme.kt` | 实测 Serif 中文仍黑体 |
+| 字号缩放保护 | `Theme.kt` `AppTextScale` | 防内容显示不全 |
 | Aurora 三光斑 | `Aurora.kt:24-144` | 1:1 搬 Web |
-| 胶囊形变 | `AppChrome.kt:115-129` `pillScale` | 四次校准 |
-| 顶栏羽化 | `AppChrome.kt:628+` | 用户嫌丑后重做 |
+| 胶囊形变 | `AppChrome.kt:145-160` `pillScale` | ★满压 1.5417，stretch ±0.12 / squash ±0.05 |
+| ★底栏尺寸/图标 | `AppChrome.kt:299-314,419` | 60dp / 19dp 图标 / 9sp 字 |
+| 顶栏羽化 | `AppChrome.kt:779+` | 用户嫌丑后重做 |
 | 点击兜底 | `SafeTap.kt:11-30` | 防闪退 |
 | Toast Popup | `Toast.kt:91-96` | 盖在弹窗之上 |
 
@@ -50,4 +61,6 @@
 
 - [ ] `ui/GlassPickers.kt`（选择器，514 行）未单独成篇——其设计规则散落在其他组件里。
 - [ ] 各业务页面（`ui/overview/`、`ui/records/`、`ui/plans/` 等）的具体布局未纳入——本库只覆盖通用设计语言，不覆盖业务页实现。
+- [ ] `Premium.kt` / `PremiumDialog.kt` / `RevokedDialog.kt`（2026-12 新增，尚未提交 git）的视觉规范待评估。
+- [ ] `progressiveBlurBroken` 对应的 progressive blur 具体用在哪个组件——已见标记，效果定义未逐处追踪。
 - [ ] 源码注释里未在本次提取中读到的 ★ 标记——定期 grep 补漏。

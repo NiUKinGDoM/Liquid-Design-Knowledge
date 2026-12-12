@@ -1,7 +1,23 @@
 # 能力降级 / Degradation
 
-> 来源：`ui/liquid/LiquidGlass.kt`（`gpuEffectsUsable` / `lensBroken` / `forceStatic` / `tierLabel`）。
+> 来源：`ui/liquid/LiquidGlass.kt`（`LiquidGlass` object 的稳定性标记 / `forceStatic` / `tierLabel`）、`GlassShaders.kt`。
 > 核心原则：**应用侧不写 if (API >= 33)，由库内部四档自动降级；但绘制前的守卫必须早退。**
+
+## ★ 2.0 后的五重降级标记（2026-12-07）
+
+AGSL 是**设备现编**的——同一条 shader 在不同 GPU 驱动上成功率不同。2.0 后自写 shader 从 1 条变 3 条，降级标记也跟着扩到 5 个：
+
+| 标记 | 守的效果 | 失败后 |
+|---|---|---|
+| `lensBroken` | 库 lens 折射 | 永久跳过 lens，退纯模糊 |
+| **`rimShaderBroken`** | 边缘彩边（按下时） | 永久跳过彩边 |
+| **`grainShaderBroken`** | 磨砂颗粒（常驻） | 永久跳过颗粒 |
+| **`progressiveBlurBroken`** | progressive blur | 永久跳过 |
+| `forceStatic` | 连续崩溃兜底 | 全站静态玻璃 |
+
+都是 `@Volatile` 布尔 + `xxxUsable()` 判断，不是 state——绘制阶段写 state 会死循环。每条 shader 都带 try-catch，**编不过就跳过该效果，绝不闪退**。
+
+另有一条**自采样兜底**（2026-12-04）：当 backdrop 指向 `LocalContentBackdrop` 且调用方就在内容层里，直接 `emptyBackdrop()`（染色和高光还在，只是不采样背景）——这是计划页/记录页闪退的根因修复。
 
 ## 四档
 

@@ -6,21 +6,24 @@
 
 | 核验日期 | 对象 | 版本 | 来源 | 状态 |
 |---|---|---|---|---|
-| 2026-11-18 | 徒步小记原生版 | vc143 / v1.1.1.10（README 自述） | `README.md` + `version.json` | 生产版本 |
+| 2026-12-13 | 徒步小记原生版 | **vc160 / v1.1.3.5**（README 自述 160 版） | `README.md` + `version.json`（发布 2026-12-07） | 生产版本 |
+| 2026-12-13 | 液态玻璃库升级 | backdrop **2.0.2** | `app/build.gradle.kts:114` | 含自写 AGSL 三件套 |
+| 2026-12-13 | 自写 shader 拆文件 | 2026-12-07 | `ui/liquid/GlassShaders.kt` 等 | LiquidGlass 超 1500 行，sizeguard 要求拆分 |
+| 2026-12-13 | 底栏重做 | 2026-12-04 ~ 12-07 | `ui/AppChrome.kt` 注释 | 尺寸回退、图标收小、胶囊参数对齐官方 |
 | 2026-11-18 | Liquid 设计语言基准建立 | 2026-11-02 | `ui/theme/Design.kt` 文件头注释 | 已建立 |
 | 2026-11-18 | 液态玻璃 v1 → v2 | 2026-11-01 ~ 11-02 | `ui/Glass.kt` 注释 | v2（四特征齐全） |
-| 2026-11-18 | 底栏液体形变定稿 | 2026-11-06 ~ 11-07 | `ui/AppChrome.kt` 注释 | 多次校准后定稿 |
 
 ## 技术依赖状态
 
-| 依赖 | 用途 | API 要求 | 状态 | 备注 |
+| 依赖 | 用途 | API / 版本要求 | 状态 | 备注 |
 |---|---|---|---|---|
-| `android.graphics.RuntimeShader` | AGSL 真折射 | API 33+ | 平台 API | 软件渲染下不可用，必须早退 |
-| Kyant0/backdrop | `drawBackdrop` / lens / blur | 见上游 | 上游库 | API 行为以该库为准，升级时重查，**不在此固化版本号** |
-| Jetpack Compose | UI 框架 | — | 平台 | 版本随项目 build.gradle，本库不猜 |
-| HapticFeedbackConstants.VIRTUAL_KEY | 点击震动 | — | 平台 API | 偏好可关，异常吞掉 |
+| `android.graphics.RuntimeShader` | AGSL 真折射 / 自写效果 | API 33+ | 平台 API | 软件渲染下不可用，必须早退 |
+| **Kyant0/backdrop** | `drawBackdrop` / lens / blur / runtimeShaderEffect / onDrawFront / layerBlock | **2.0.2**（AAR 要求 API **37.2**，Compose UI **1.13.1** / BOM 2026.12.00） | 上游库 | 2.0 新增三条自写 effect 挂载点，见 `02-Glass-Materials/glass-implementations.md` |
+| haze | 旧方案 | — | **已清除**（bfe5305） | 2.0 后不再使用，本库旧文档中的 haze 描述已失效 |
+| Jetpack Compose | UI 框架 | compileSdk 37 + minor 2（AGP 9 `compileSdkMinor`） | 平台 | 读来源项目 `app/build.gradle.kts:11` |
+| `HapticFeedbackConstants.VIRTUAL_KEY` | 点击震动 | — | 平台 API | 偏好可关，异常吞掉 |
 
-> ⚠️ 本库**不写** Kyant0/backdrop 或 Compose 的具体版本号——它们随项目 build 文件变化，写死会过期。需要时直接读来源项目的 `app/build.gradle.kts` 与 `gradle/libs.versions.toml`。
+> 版本号以来源项目 `app/build.gradle.kts` 为准；本库只在快照里记录核验时的值，升级时重查。
 
 ## 核验方法
 
@@ -33,10 +36,12 @@
 
 ## 待确认清单
 
-- [ ] Kyant0/backdrop 当前 Maven 稳定版本与 lens API 的实验性注解状态——读上游 release notes，本库暂不固化。
-- [ ] `frost` / `veilAlpha` 在极端 fontSize 下的表现——源码注释未覆盖，属真机调试范畴。
-- [ ] 不同 OEM GPU 驱动对 AGSL 的支持率——`lensBroken` 机制已兜底，但无统计数据。
+- [x] backdrop 版本——**已确认 2.0.2**（`app/build.gradle.kts:114`，2026-12-13 核验）。
+- [x] 2.0 新增 API——**已确认** `runtimeShaderEffect` / `onDrawFront` / `layerBlock` 三条挂载点，见源码与 `GlassShaders.kt`。
+- [ ] `progressiveBlurBroken` 对应的 progressive blur 效果具体用在哪个组件——源码已见标记，效果定义未逐处追踪。
+- [ ] `Premium.kt` / `PremiumDialog.kt` / `RevokedDialog.kt`（新增模块）是否引入新的视觉规范——当前未提交到 git，待稳定后评估。
 - [ ] Web 版最新 CSS 数值是否与原生版注释里记录的一致——需定期对照，避免原生版注释滞后于 Web。
+- [ ] `frost` / `veilAlpha` 在极端 fontSize 下的表现——源码注释未覆盖，属真机调试范畴。
 
 ## 更新规则
 

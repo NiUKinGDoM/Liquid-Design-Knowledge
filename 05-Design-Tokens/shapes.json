@@ -35,7 +35,12 @@
     "topBarTotal": 68,
     "bottomBarHeight": 60,
     "bottomBarCorner": 26,
-    "pillScalePressed": 1.39,
+    "bottomBarHorizontalPad": 40,
+    "pillCorner": 24,
+    "pillHeightDp": 48,
+    "pillScalePressed": 1.5417,
+    "pillIconDp": 19,
+    "pillLabelSp": 9,
     "panelShiftMaxDp": 4,
     "edgeWidth": 0.7,
     "edgeWidthBar": 0.42

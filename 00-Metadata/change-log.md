@@ -13,6 +13,19 @@
 
 ---
 
+## 2026-12-13
+
+- **按来源项目现架构全面更新（vc143 → vc160 / v1.1.3.5）**
+  - 来源：徒步小记原生版源码实读（`git log` 6232048 / bfe5305 / 7dfb143 / b4f69c9 等）
+  - 变化：
+    - backdrop 1.x → **2.0.2**；新增 `runtimeShaderEffect` / `onDrawFront` / `layerBlock` 三条挂载点；清除 haze
+    - 玻璃实现拆出 3 个新文件：`GlassShaders.kt`（边缘彩边 + 磨砂颗粒）、`GlassPressSweep.kt`（按下扫光）、`GlassChipFace.kt`（面皮）
+    - 新增三重永久降级标记：`rimShaderBroken` / `grainShaderBroken` / `progressiveBlurBroken`
+    - 胶囊：缩放移进 `layerBlock`、去白描边、磨砂关、色散关、`frost=0`、`refractAmount` 用官方 0.71 比例
+    - 底栏：尺寸回退 60dp / 40dp 横向留白；图标 22→19dp、文字 10→9sp
+    - 新增模块（未提交）：`Premium.kt` / `PremiumDialog.kt` / `RevokedDialog.kt`
+  - 影响：00 元数据全部、02 玻璃材质全部、03 底栏/按钮、04 形变、05 glass/shapes 令牌、README、落地页、示例 App、来源映射
+
 ## 2026-11-18
 
 - **知识库初建**

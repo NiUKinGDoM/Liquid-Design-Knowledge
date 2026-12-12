@@ -1,31 +1,65 @@
 {
   "$schema": "liquid-design-tokens/glass",
-  "note": "来源：ui/liquid/LiquidGlass.kt（liquidGlassSurface 默认值与硬编码数值）。改参数前读 07-Development-Rules/liquid-rules.md。",
+  "note": "来源：ui/liquid/LiquidGlass.kt / GlassShaders.kt / GlassPressSweep.kt / GlassChipFace.kt，backdrop 2.0.2，核验 2026-12-13（vc160）。改参数前读 07-Development-Rules/liquid-rules.md。",
+  "library": {
+    "name": "Kyant0/backdrop",
+    "version": "2.0.2",
+    "api_requirement": "AAR 元数据要求 compileSdk API 37.2；Compose UI 1.13.1（BOM 2026.12.00）",
+    "new_hooks_2_0": ["runtimeShaderEffect", "onDrawFront", "layerBlock"]
+  },
   "liquidGlassSurface": {
-    "refract": { "default": 10.0, "unit": "dp", "note": "8~12 常规；底栏细长条 22~26 + depth=true；>16 像鱼眼" },
-    "frost": { "default": 0.62, "range": [0, 1], "note": "唯一控制背后能否看穿的旋钮。正文压上 0.8+；底栏 0.55~0.65；装饰件 0.3" },
-    "veilAlpha": { "default": "auto", "autoFormula": "0.04 + frost * 0.22", "range": [0, 1], "note": "内容容器必须 >=0.5；不传按公式算得 0.04~0.30" },
-    "depth": { "default": false, "note": "体积弯折，细长底栏必须开" },
+    "refract": { "default": 10.0, "unit": "dp", "note": "8~12 常规；底栏本体 22~26 + depth；胶囊实测 14；>16 像鱼眼" },
+    "frost": { "default": 0.62, "range": [0, 1], "note": "唯一控制背后能否看穿的旋钮。frost<=0 时完全不调 blur（胶囊=0）" },
+    "veilAlpha": { "default": "auto", "autoFormula": "0.04 + frost * 0.22", "range": [0, 1], "note": "内容容器必须 >=0.5；胶囊实测 0.10" },
+    "depth": { "default": false, "note": "体积弯折，底栏本体开、胶囊关" },
     "tint": "#BFD4FF",
     "tintAlpha": 0.10,
-    "showShadow": { "default": true, "note": "底栏/胶囊一律 false" },
+    "showShadow": { "default": true, "note": "底栏/胶囊一律 false（24dp 阴影叠成方块）" },
     "edgeWidth": { "default": 0.7, "unit": "dp", "note": "底栏胶囊 0.42；传 0 关掉" },
     "topHighlight": true,
-    "pressedScale": 0.985
+    "grain": { "default": true, "note": "2.0 自写颗粒 shader；底栏胶囊传 false（用户：去掉底栏磨砂）" },
+    "refractAmount": { "default": "auto", "autoFormula": "band*(depth?1.1:1.5)", "note": "胶囊传 3.5dp（官方 0.71 比例）；>5dp 把图标拉成椭圆" },
+    "chromatic": { "default": true, "note": "胶囊传 false：11sp 字 + 24dp 图标上色散像坏印刷品" },
+    "layerBlock": { "default": null, "note": "2.0 库绘制层，玻璃连采样内容一起缩放。★必须恒定非 null，链长度变化留残影" }
   },
   "effectChain": {
     "lens": {
-      "refractionHeight": "depth ? max(refractPx, size.height * 0.5) : refractPx",
-      "refractionAmount": "height * (depth ? 1.1 : 1.5)",
-      "chromaticAberration": true
+      "band": "depth ? max(refractPx, size.height * 0.5) : refractPx",
+      "amount": "refractAmount >= 0 ? refractAmountPx : band * (depth ? 1.1 : 1.5)",
+      "chromaticAberration": "chromatic",
+      "guard": "try + markLensBroken()"
     },
     "blur": {
-      "radiusFormula": "min(1 + frost * 13, 10)",
+      "radiusFormula": "frost > 0 ? min(1 + frost * 13, 10) : 0",
       "unit": "dp",
-      "note": "基数从 3 降到 1，上限 10 防 GPU 崩"
+      "guard": "try，失败只少点毛感"
     },
-    "highlight": { "width": 0.7, "intensity": 0.48, "angle": 45, "falloff": 0.95, "unit": "dp" },
-    "order": "先 lens 再 blur"
+    "grain": {
+      "shader": "GLASS_GRAIN_AGSL",
+      "hook": "runtimeShaderEffect('GlassGrain', shader, 'content')",
+      "intensity": 0.045,
+      "note": "±2% 亮度扰动，再高显脏；噪点 floor(xy) 屏幕像素，长在玻璃上不随内容滚",
+      "guard": "try + markGrainShaderBroken()"
+    },
+    "rimChroma": {
+      "shader": "GLASS_RIM_CHROMA_AGSL",
+      "trigger": "仅 pressed 时挂，静止零开销",
+      "formula": "rim = smoothstep(0.78, 1.0, e); RGB 分离 + 内侧 lift",
+      "note": "管整块外沿那一圈，与库 lens 的折射带色散叠加",
+      "guard": "try + markRimShaderBroken()"
+    },
+    "highlight": { "width": 0.7, "intensity": 0.48, "angle": 45, "falloff": 0.95, "unit": "dp", "note": "2026-12-07 边缘白线整体压暗给彩边让路：贴边 0.52→0.06" },
+    "order": "先 lens 再 blur → 自写 shader 挂效果链 → onDrawFront 扫光"
+  },
+  "pressSweep": {
+    "file": "GlassPressSweep.kt",
+    "function": "rememberPressSweep(pressed, isDark)",
+    "hook": "onDrawFront",
+    "inMs": 300,
+    "outMs": 140,
+    "bandRatio": 0.34,
+    "peak": { "light": 0.30, "dark": 0.16 },
+    "note": "if (p>0.004 && p<0.996) 才画；lambda 用 remember(isDark) 固定，进度 draw 阶段读"
   },
   "flatButton": {
     "whiteVeil": { "disabled": 0.06, "default": 0.10, "strong": 0.16, "pressed": 0.20 },
@@ -42,33 +76,51 @@
     "radius": 20,
     "shadow": "0 4px 24px rgba(0,0,0,0.02)"
   },
-  "topBar": { "solidDp": 50, "featherDp": 22, "blurDp": 22, "veilPeak": 0.30, "veilPeakMin": 0.16 },
+  "topBar": { "solidDp": 50, "featherDp": 22, "totalDp": 68, "blurDp": 22, "veilPeak": 0.30, "veilPeakMin": 0.16 },
   "bottomBar": {
     "glassBar": {
       "radius": 26,
-      "layers": ["本体 白0.13→0.06→0.10", "顶部漫反射 白0.34→0.14→透明 占上部45%", "镜面高光 白0.17 在17%~30%", "底部地面反光 白0.13 在76%~100%", "外沿1dp + 轮廓暗线 Black×0.055"],
+      "heightDp": 60,
+      "horizontalPadDp": 40,
+      "outerWhiteEdge": { "was": 0.46, "now": 0.07, "date": "2026-12-07", "reason": "给 shader 彩边让路" },
       "showShadow": false,
-      "depth": true
+      "depth": true,
+      "render": "纯 Canvas 自绘（静止，不缩放）"
     },
     "pill": {
-      "pressedScale": 1.39,
-      "squashStretchMax": "±3.5%（体感），源码上限 0.09/0.12 + 两级平滑",
+      "corner": 24,
+      "heightDp": 48,
+      "render": "库 liquidGlassSurface + layerBlock（2.0 后改回，非自绘）",
+      "pressedScale": 1.5417,
+      "pressedScaleDerivation": "74/48：底栏 60dp + 上下各鼓出 7dp；官方 1.39 仅适用于 56/64 尺寸",
+      "scaleFormula": "base = 1 + 0.5417*press; stretch = (v*0.09).clamp(±0.12); squash = (v*0.035).clamp(±0.05)",
+      "mirrorMagnify": 1.15,
       "panelShiftMaxDp": 4,
       "dampingRatio": 1.0,
-      "clip": "clipPath（禁用 Modifier.clip）"
-    }
+      "refract": 14,
+      "refractAmount": 3.5,
+      "frost": 0,
+      "chromatic": false,
+      "grain": false,
+      "veilAlpha": 0.10,
+      "edgeWidth": 0.42,
+      "tint": { "light": "#E3EBFF", "dark": "#8FA6DC", "alpha": 0.05 },
+      "backdrop": "combined = 页面 + 底栏玻璃 + 镜像图标"
+    },
+    "icons": { "sizeDp": 19, "wasDp": 22, "labelSp": 9, "wasLabelSp": 10, "date": "2026-12-04", "style": "Filled" }
   },
   "degradation": {
     "tiers": [
-      { "name": "真实折射+磨砂", "condition": "API>=33 且硬件渲染", "features": ["lens", "blur", "highlight"] },
+      { "name": "真实折射+磨砂", "condition": "API>=33 且硬件渲染", "features": ["lens", "blur", "highlight", "grain", "rimChroma"] },
       { "name": "磨砂模糊", "condition": "API 31~32", "features": ["blur", "highlight"] },
       { "name": "厚玻璃", "condition": "API<=30 / 软件渲染", "veilMin": 0.96 },
       { "name": "已关闭", "condition": "用户关 / forceStatic", "features": ["tint", "highlight"] }
     ],
+    "brokenFlags": ["lensBroken", "rimShaderBroken", "grainShaderBroken", "progressiveBlurBroken", "forceStatic"],
     "guards": {
       "gpuEffectsUsable": "API>=31 且非软件渲染，否则早退",
-      "lensBroken": "AGSL 编译失败后永久跳过（@Volatile）",
-      "pathMinSize": "宽高 > 0.5px 才构造 Path"
+      "selfSampling": "backdrop === LocalContentBackdrop 且调用方在内容层 → emptyBackdrop()（防计划页/记录页闪退）",
+      "pathMinSize": "宽高 > 0.5px 才构造 Path（历史自绘时代）"
     }
   },
   "ironRule": "液态玻璃不许瞎改也不许删掉。改附加物，不削玻璃。"

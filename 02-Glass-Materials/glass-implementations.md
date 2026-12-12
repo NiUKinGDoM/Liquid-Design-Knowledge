@@ -1,8 +1,37 @@
-# 03 液态玻璃材质
+# 液态玻璃材质
 
-> 来源：徒步小记原生版 `ui/liquid/LiquidGlass.kt`、`ui/Glass.kt`、`ui/GlassOverlay.kt`、`ui/GlassWidgets.kt`、`ui/AppChrome.kt`。
-> 依赖：Kyant0/backdrop（Compose 圈液态玻璃事实标准，4.4k star）。
+> 来源：徒步小记原生版 `ui/liquid/`（LiquidGlass + GlassShaders + GlassPressSweep + GlassChipFace）、`ui/Glass.kt`、`ui/GlassOverlay.kt`、`ui/GlassWidgets.kt`、`ui/AppChrome.kt`。
+> 依赖：Kyant0/backdrop **2.0.2**（Compose 圈液态玻璃事实标准）。
 > **这篇是整套语言里最贵的一篇——每个数字背后都有一次返工。**
+
+---
+
+## ★ 2.0 架构更新（2026-12-07，覆盖下方部分旧结论）
+
+来源项目从 backdrop 1.x 升到 **2.0.2**，玻璃实现的文件结构变了：
+
+| 新文件 | 职责 |
+|---|---|
+| `ui/liquid/LiquidGlass.kt` | 主实现，1600+ 行（超 sizeguard 1500 上限，故拆出下面三个） |
+| `ui/liquid/GlassShaders.kt` | 自写 AGSL 字符串常量：边缘彩边 `GLASS_RIM_CHROMA_AGSL`、磨砂颗粒 `GLASS_GRAIN_AGSL` |
+| `ui/liquid/GlassPressSweep.kt` | 按下扫光 `rememberPressSweep`（`onDrawFront`，画在玻璃内容之上） |
+| `ui/liquid/GlassChipFace.kt` | 玻璃面皮纯绘制 `drawChipFace`（本体膜 / 浸润 / 轮廓暗线 / 第二层玻璃） |
+
+**2.0 三条新挂载点**（旧文档里没有）：
+- `runtimeShaderEffect(key, shaderString, uniformShaderName)`：把自写 AGSL 挂进库效果链；自写 shader 走 `BackdropEffectScope`。
+- `onDrawFront`：画在玻璃内容**之上**的一层（按下扫光）。
+- `layerBlock`：库自己的绘制层，**玻璃连同采样到的内容一起缩放**——解决外层 `graphicsLayer` 只放大外壳、采样坐标不跟、内容被裁的问题。
+
+**★ 胶囊实现反转（覆盖下方"纯 Canvas 自绘"的旧说法）**：2.0 后胶囊改用库的 `liquidGlassSurface` + `layerBlock`，不再是纯自绘。原因：官方 1.39 缩放必须让采样坐标跟着走，只有库的 layerBlock 能做到。底栏**本体**仍是自绘（静止、不需要缩放）。
+
+**★ 三个自写效果 + 三重降级标记**：
+| 效果 | 常量/函数 | 触发 | 降级标记 |
+|---|---|---|---|
+| 边缘彩边（RGB 分离 + 内侧提亮） | `GLASS_RIM_CHROMA_AGSL` | 仅按下时挂 | `rimShaderBroken` |
+| 极淡磨砂颗粒（±2% 亮度） | `GLASS_GRAIN_AGSL` | 常驻，**胶囊传 `grain=false`** | `grainShaderBroken` |
+| progressive blur | 见源码 | — | `progressiveBlurBroken` |
+
+AGSL 是设备现编的，每条都带 try-catch + 永久降级标记（`@Volatile`），编不过就跳过该效果，**绝不闪退**。
 
 ---
 
@@ -35,14 +64,14 @@
 
 | 实现 | 原理 | 用在哪 | 特点 |
 |---|---|---|---|
-| `liquidGlassSurface` | backdrop + lens + blur | 弹窗、大浮层 | 真折射、真模糊；静止不常驻重绘 |
-| `glassBar` | 纯 Canvas 自绘 | 底栏本体 | 零离屏层，不折射但反射全；常驻节点必须无残影 |
-| `glassPill` | 纯 Canvas 自绘 + path 裁剪 | 底栏选中胶囊 | 会移动，绝对不能有离屏层 |
+| `liquidGlassSurface` | backdrop 2.0 效果链：lens + blur + 自写 AGSL + 高光 | 弹窗、大浮层、**底栏胶囊（2.0 后改回）** | 真折射；缩放走 `layerBlock` 保坐标一致 |
+| `glassBar` | 纯 Canvas 自绘 | 底栏本体（静止） | 零离屏层，反射全；不缩放所以用自绘最稳 |
 | `glassStatic` / `liquidGlassChip` | 平面填充 + 1dp 细边 | 所有按钮、小件 | 10 个同屏 shader 会崩；按钮平面化 |
+| `glassPanel` | 淡白底 + 淡白边 | 页面分组块 | 1:1 搬 Web，"若隐若现的框" |
 
-另有 `glassPanel`：1:1 搬 Web 的 `.glass-panel`——白 0.05 底 + 白 0.11 边 + 20dp 圆角 + 极轻阴影，浅色模式"若隐若现的框"，用于页面分组块。
+**选择口诀（2.0 后修订）：静止的细长条 → 自绘；需要缩放/折射的大块和胶囊 → 库效果链 + layerBlock；一堆小按钮 → 平面。**
 
-**选择口诀：会动的、会频繁重绘的 → 自绘；静止的大块 → 真 backdrop；一堆小按钮 → 平面。**
+> ⚠️ 旧文档里"胶囊是纯 Canvas 自绘 + clipPath"的结论**已失效**。2.0 用 `layerBlock` 解决坐标一致后，胶囊改回库的玻璃，才能做到官方 1.39 缩放不裁内容。`clipPath` 那段历史仍有价值（见《踩坑铁律》），但不再是胶囊的当前实现。
 
 ---
 
@@ -100,25 +129,35 @@ highlight:
 
 ---
 
-## 六、玻璃条 / 胶囊的自绘配方
+## 六、玻璃条 / 胶囊配方
 
-### `glassBar`（底栏，26dp 圆角）
+### `glassBar`（底栏本体，26dp 圆角，仍为纯自绘）
 
-从上到下五层，全是 verticalGradient：
+从上到下五层，全是 verticalGradient（★2026-12-07 亮度大幅下调，给 shader 彩边让路）：
 1. 本体：近乎清水，白 0.13 → 0.06 → 0.10（浅色）
-2. 顶部漫反射带：占上部 45%，白 0.34 → 0.14 → 透明
+2. 顶部漫反射带：占上部 45%，白 0.34 → 0.14 → 透明（★外沿白边从 0.46 砍到 **0.07**）
 3. 中间镜面高光：横向窄带在 17%~30% 处，白 0.17，暗示玻璃有弧面
 4. 底部地面反光：76%~100%，白 0.13
-5. 外沿 1dp 细线（顶亮底弱）+ 轮廓暗线 `Black × 0.055`——**白玻璃压白背景必须有暗线才看得出边界**
+5. 外沿细线 + 轮廓暗线——**白玻璃压白背景必须有暗线才看得出边界**
 
-### `glassPill`（选中胶囊）
+> ★2026-12-07 用户："把底框和按钮胶囊的边缘去掉"——原本最亮的一圈白边正好压在 shader 彩边出现的贴边位置，把它全盖掉了。厚度感现在交给库的 Highlight + 膜色 + lens 折射带。
 
-- 按下放大到 **1.39 倍**（官方配方，1.04 太拘谨看不出被捏起来）
-- squash & stretch：横向随速度拉伸、纵向反向压扁，松手回弹
-- **绝对不能用 `Modifier.clip(shape)`**——它底层创建矩形离屏层，和父级离屏层叠出灰方块。改用绘制阶段 `clipPath(outline) { ... }`，零离屏
-- `clipPath` 只裁玻璃本身，**不裁 `drawContent()`**（在裁剪块里调 drawContent 真机会抛异常闪退）
-- 尺寸保护：宽/高 ≤0.5px 时跳过 Path 构造
-- 顶部反射是一条**填充**亮带（白 0.60 → 0.18 → 透明），不是描边——描边只有 1px，真实玻璃上沿有宽度
+### 选中胶囊（★2.0 后改用库效果链，非自绘）
+
+当前实现（2026-12-07）：
+
+| 参数 | 值 | 原因 |
+|---|---|---|
+| 缩放 | **1.39**（`layerBlock`，非外层 graphicsLayer） | 玻璃连采样内容一起缩放，坐标一致不裁字 |
+| `frost` | **0** | 胶囊采样镜像图标+文字，任何模糊都在糊字 |
+| `chromatic` | **false** | 11sp 字 + 24dp 图标，色散给字镶彩边像坏印刷品 |
+| `grain` | **false** | 用户："去掉底栏磨砂"，小面积上颗粒显脏 |
+| `edgeWidth` | 0.42dp | 发丝线，边缘任何亮线都会盖住彩边 |
+| `refractAmount` | **3.5dp**（官方 0.71 比例） | 自动公式 1.5 倍会 >11dp，把底栏下沿高光拽进胶囊 |
+| `onDrawFront` | `rememberPressSweep` | 按下时一道亮带扫过，松手 140ms 淡掉 |
+| 彩边 | `GLASS_RIM_CHROMA_AGSL` | 仅按下时挂，静止不跑 |
+
+**历史（旧版自绘胶囊，已不用但教训仍有效）**：曾用 `clipPath(outline)` 代替 `Modifier.clip` 避免矩形离屏层方块；`clipPath` 只裁玻璃不裁 `drawContent()`（否则闪退）；尺寸 ≤0.5px 跳过 Path 构造。这些是《踩坑铁律》里"方块第六次"的遗产——2.0 换库后不再需要手动 clip，但**离屏层导致方块**的机制仍要懂。
 
 ---
 

@@ -8,8 +8,9 @@
   },
   "accent": {
     "indigo": "#4F46E5",
-    "accentIndigo": { "light": "#4F46E5", "dark": "#A5B4FC", "desc": "强调色，随主题变。新代码一律用这个，不要裸 Indigo" },
-    "onAccent": { "light": "#FFFFFF", "dark": "#1E1B4B", "desc": "强调色底上的文字色" }
+    "accentIndigo": { "light": "#4F46E5", "dark": "#A5B4FC", "desc": "全局强调色，随主题变。新代码一律用这个，不要裸 Indigo" },
+    "onAccent": { "light": "#FFFFFF", "dark": "#1E1B4B", "desc": "强调色底上的文字色" },
+    "navActiveBlue": { "light": "#2563EB", "dark": "#93C5FD", "desc": "★2026-12-03 底栏选中专用亮蓝。用户红线：禁用紫色，底栏不用偏紫的靛蓝。不动全局 AccentIndigo" }
   },
   "semantic": {
     "danger": "#DC2626",

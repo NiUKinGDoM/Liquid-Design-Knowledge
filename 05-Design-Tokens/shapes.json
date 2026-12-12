@@ -30,9 +30,10 @@
     }
   },
   "chrome": {
-    "topBarSolid": 50,
-    "topBarFeather": 22,
-    "topBarTotal": 68,
+    "topBarSolid": 42,
+    "topBarFeather": 14,
+    "topBarTotal": 56,
+    "topBarTitleSp": 20,
     "bottomBarHeight": 60,
     "bottomBarCorner": 26,
     "bottomBarHorizontalPad": 40,

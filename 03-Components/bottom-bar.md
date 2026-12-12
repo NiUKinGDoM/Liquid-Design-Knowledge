@@ -7,7 +7,7 @@
 
 ```
 Box（容器）
- ├─ ① 底栏玻璃本体 glassBar（纯自绘，静止不动）
+ ├─ ① 底栏玻璃本体（liquidGlassSurface，导出 barBd 给胶囊）
  ├─ ② 镜像图标层（alpha=0，画了看不见，专门给胶囊采样）
  ├─ ③ 图标文字（可见的那一份，先画）
  └─ ④ 选中胶囊（库效果链 + layerBlock，盖在图标之上）
@@ -16,12 +16,15 @@ Box（容器）
 **胶囊和底栏是兄弟。** 嵌进底栏离屏层会在移动时留方块残影（方块 bug 第五个真凶）。
 **图标必须先画、胶囊后画**——画面里只有一份"被折射的图标"，不会出现"清晰图标 + 折射重影"两层打架。
 
-## 玻璃本体（`glassBar`，仍为纯自绘）
+## 玻璃本体（★2.0 后也走库实现，不是自绘）
 
-- 26dp 圆角，高 **60dp**，横向留白 40dp（★2026-11-07 尺寸回退到改版前；中间一度改过又被否）。
-- 五层自绘渐变 + 暗色轮廓线。★2026-12-07 外沿白边从 0.46 砍到 **0.07**——原来那圈最亮的白边正好压住 shader 彩边。
-- `showShadow = false`（24dp 阴影在细长条上叠成方块）。
-- `depth = true`，**不挂 exportedBackdrop**（采自己会自折射）。
+`AppChrome.kt:501` 调用 `liquidGlassSurface`：
+
+- corner 26、高 **60dp**、横向留白 40dp。
+- **refract 22f**、`depth = true`、`refractAmount = -1`（自动公式）、**veilAlpha = 0**（白膜归零）、frost **0.06/0.08**（只留毛感）、tintAlpha 0.015。
+- chromatic **true**（底栏招牌）、edgeWidth 0.42、`showShadow = false`。
+- `exported = barBd`——**导出**给胶囊采样（这是导出，不是采样自己，不违反自采样禁令）。
+- ★旧版 `glassBar` 自绘函数已无调用点；"底栏放弃 backdrop 库"的注释也过期，别被带偏。详见 `02-Glass-Materials/glass-implementations.md`。
 
 ## 选中胶囊（★2.0 后改用库效果链，非自绘）
 

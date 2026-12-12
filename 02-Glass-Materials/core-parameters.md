@@ -7,8 +7,8 @@
 
 | 参数 | 默认 | 含义 / 取值经验 |
 |---|---|---|
-| `refract` | 10f | 折射高度 dp。8~12 是 iOS 26 量级；>16 边缘像鱼眼。底栏细长条 22~26 + `depth=true` |
-| `frost` | 0.62 | 白雾浓度 0~1，**唯一控制"背后能不能看穿"的旋钮**。★`frost <= 0` 时完全不调 blur（2026-12-04：胶囊采样镜像图标，1dp 模糊就糊字） |
+| `refract` | 10f | 折射高度 dp。8~12 是 iOS 26 量级；>16 边缘像鱼眼。**实际调用**：底栏本体 22f、悬浮钮 12f、胶囊 14f |
+| `frost` | 0.62 | 白雾浓度 0~1，**唯一控制"背后能不能看穿"的旋钮**。★`frost <= 0` 时完全不调 blur。**实际调用**：底栏本体 0.06/0.08（浅/深，只留毛感）、胶囊 0（不糊字）——旧文档"底栏 0.55~0.65"已失效 |
 | `veilAlpha` | -1f | 实心膜厚度 0~1。内容容器（卡片）必须 ≥0.5，否则正文压玻璃上读不清；不传则按 `0.04 + frost×0.22` 算 |
 | `depth` | false | 体积弯折：中间也跟着弯。细长底栏必须开 |
 | `tint` / `tintAlpha` | `#BFD4FF` / 0.10 | 冷调浸润，薄薄一层 |
@@ -57,28 +57,39 @@ highlight:
 - `if (p > 0.004f && p < 0.996f)` 才画，静止零开销、不污染截图基线。
 - ★lambda 用 `remember(isDark)` 固定、进度在 draw 阶段读——否则每帧换实例 → invalidateDrawCache → 重建 RenderEffect。
 
-## 玻璃条 / 胶囊配方（★胶囊部分 2.0 后已改库实现）
+## 底栏本体 / 胶囊 / 悬浮钮配方（★全部走 `liquidGlassSurface`）
 
-### `glassBar`（底栏本体，仍为纯自绘，26dp 圆角）
+### 底栏本体（`AppChrome.kt:501`，库实现，不是自绘）
 
-1. 本体：白 0.13 → 0.06 → 0.10（浅色）
-2. 顶部漫反射带：白 0.34 → 0.14 → 透明，占上部 45%（★外沿白边 0.46→**0.07**）
-3. 镜面高光：17%~30% 处白 0.17
-4. 底部地面反光：76%~100% 白 0.13
-5. 轮廓暗线——白玻璃压白背景必须扣边
-
-### 胶囊（当前：库效果链 + layerBlock）
-
-| 参数 | 值 |
+| 参数 | 实际值 |
 |---|---|
-| 缩放 | 1.39 via `layerBlock` |
+| corner / refract | 26 / **22f** |
+| depth | **true**（体积弯折，中间也跟着弯） |
+| refractAmount | -1（走自动公式 band×1.1） |
+| frost | **0.06 / 0.08**（浅/深，只留毛感；糊涂重了折射细节被抹平） |
+| veilAlpha | **0**（白膜归零——上一版 0.30 把玻璃变成磨砂亚克力，方向反了） |
+| tint / tintAlpha | `#DCE6FF`（深 `#9FB4E8`）/ 0.015 |
+| chromatic | true（底栏招牌，打开） |
+| edgeWidth / showShadow | 0.42 / false |
+| exported | `barBd`（导出给胶囊采样） |
+
+### 悬浮添加钮（`AppChrome.kt:455`）
+
+refract 12 / depth true / frost 0.06 / veilAlpha 0.24（深 0.30）/ corner 26 / edgeWidth 0.4 / showShadow false。
+
+### 胶囊（`AppChrome.kt:736`，库实现 + layerBlock）
+
+| 参数 | 实际值 |
+|---|---|
+| 缩放 | **1.5417** via `layerBlock`（见 `bottom-bar-motion.md`） |
+| refract / refractAmount / depth | 14f / 3.5f / **false** |
 | frost / chromatic / grain | 0 / false / false |
-| edgeWidth | 0.42dp |
-| refractAmount | 3.5dp |
+| veilAlpha / tint / tintAlpha | 0.10 / 浅 `#E3EBFF` 深 `#8FA6DC` / 0.05 |
+| corner / edgeWidth / showShadow | 24 / 0.42dp / false |
 | onDrawFront | rememberPressSweep |
 | 彩边 | 仅按下挂 GLASS_RIM_CHROMA_AGSL |
 
-历史自绘胶囊（`clipPath`、0.5px 尺寸保护、填充亮带）已不用，见 `glass-implementations.md` 第六节。
+历史自绘 `glassBar` / 胶囊（`clipPath`、0.5px 尺寸保护、填充亮带）已全部废弃，见 `glass-implementations.md` 第六节。
 
 ## 平面按钮配方（`glassStatic(flat=true)`）
 
@@ -109,9 +120,10 @@ box-shadow: 0 4px 24px rgba(0,0,0,0.02);
 ```
 深色：`rgba(15,23,42,0.06)` + border `rgba(255,255,255,0.04)`。靠边框和极轻阴影成形，"若隐若现的框"。
 
-## 顶栏参数
+## 顶栏参数（★2026-12-13 实测，注释里的旧值已过期）
 
 - 真模糊 **22dp**（8dp 还能看出字影）
-- 白膜峰值 **0.30**（深色更低）：从 0.62 降下来，不能再低到 0.16（快速滚动文字轮廓透出）
+- 白膜峰值 **0.26 浅 / 0.34 深**（源码 `peak = if (dark) 0.34f else 0.26f`）——旧注释写 0.30/0.16 已过期
 - 玻璃铺到屏幕最顶（含状态栏），不留接缝
-- 总高 68dp = 实体 50 + 羽化 22
+- 总高 **56dp = 实体 42 + 羽化 14**（源码常量 `TopBarRowHeight=42.dp` / `TopBarFeather=14.dp`）——旧注释留着"50+22=68"和"标题 22sp/行高46"都是历史值；实际标题 20sp
+- ★本项目注释常留多个历史版本，**以实际常量/实参为准**

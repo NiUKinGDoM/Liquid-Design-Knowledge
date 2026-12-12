@@ -13,6 +13,16 @@
 
 ---
 
+## 2026-12-13（复查纠错）
+
+- **二次复查：修正"照注释抄"导致的两类错误**
+  - 来源：源码实参复核（`AppChrome.kt:455/501/736`、`TopBarRowHeight/TopBarFeather`、`peak`）
+  - 变化：
+    - **底栏本体不是自绘**：`glassBar` 已零调用点（只剩 import + 过期注释），底栏本体/胶囊/悬浮钮全部走 `liquidGlassSurface`。底栏实参 refract 22 / depth / veilAlpha 0 / frost 0.06~0.08；悬浮钮 refract 12
+    - **顶栏实测**：实体 42 + 羽化 14 = 56dp（非 50+22=68）、标题 20sp（非 22）、白膜峰值 0.26/0.34（非 0.30）
+    - 新增铁律 10b：注释会过期，查数值以实参/调用点为准
+  - 影响：02 两篇、03 bottom-bar/top-bar、01 quick-reference/shape-system、05 三个 JSON、07 铁律/排查、README、落地页
+
 ## 2026-12-13
 
 - **按来源项目现架构全面更新（vc143 → vc160 / v1.1.3.5）**

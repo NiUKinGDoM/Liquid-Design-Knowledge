@@ -76,16 +76,23 @@
     "radius": 20,
     "shadow": "0 4px 24px rgba(0,0,0,0.02)"
   },
-  "topBar": { "solidDp": 50, "featherDp": 22, "totalDp": 68, "blurDp": 22, "veilPeak": 0.30, "veilPeakMin": 0.16 },
+  "topBar": { "solidDp": 42, "featherDp": 14, "totalDp": 56, "blurDp": 22, "titleSp": 20, "veilPeakLight": 0.26, "veilPeakDark": 0.34, "note": "2026-12-13 实测常量；旧注释 50/22/68/0.30 已过期" },
   "bottomBar": {
     "glassBar": {
       "radius": 26,
       "heightDp": 60,
       "horizontalPadDp": 40,
-      "outerWhiteEdge": { "was": 0.46, "now": 0.07, "date": "2026-12-07", "reason": "给 shader 彩边让路" },
+      "render": "liquidGlassSurface（库实现，非自绘；glassBar 自绘已废弃无调用点）",
+      "refract": 22,
+      "frost": { "light": 0.06, "dark": 0.08 },
+      "veilAlpha": 0,
+      "tintAlpha": 0.015,
+      "chromatic": true,
+      "exported": "barBd（导出给胶囊采样）",
       "showShadow": false,
       "depth": true,
-      "render": "纯 Canvas 自绘（静止，不缩放）"
+      "edgeWidth": 0.42,
+      "outerWhiteEdgeHistory": { "was": 0.46, "note": "旧自绘时代的白边数值，非当前参数" }
     },
     "pill": {
       "corner": 24,

@@ -207,7 +207,7 @@
       <div class="principle glass"><div class="pnum">2</div><h3>文字只有黑白</h3><p>主文字纯黑/纯白，层次靠 <code>62%</code> / <code>40%</code> 透明度与字重。彩色只给背景、色带、图标，不给正文。</p></div>
       <div class="principle glass"><div class="pnum">3</div><h3>尺寸只有档位</h3><p>圆角 6 档、字号 9 档、弹窗 3 档。新增组件只取值，不许现拍数字——防止"能跑但不像一套东西"。</p></div>
       <div class="principle glass"><div class="pnum">4</div><h3>按钮全平面，液态集中在浮层</h3><p>普通按钮一张薄面 + 一条细边。液态质感只在底栏胶囊、顶栏、弹窗三处。</p></div>
-      <div class="principle glass"><div class="pnum">5</div><h3>按成本分层选实现</h3><p>静止的细长条自己画；需要缩放/折射的大块和胶囊走库效果链 + layerBlock；一堆小按钮走平面。2.0 后胶囊从自绘改回库实现。</p></div>
+      <div class="principle glass"><div class="pnum">5</div><h3>按成本分层选实现</h3><p>需要折射/缩放的玻璃统一走库效果链（胶囊加 layerBlock）；一堆小按钮走平面自绘。2.0 后底栏本体与胶囊都从自绘改回库实现。</p></div>
       <div class="principle glass"><div class="pnum">6</div><h3>性能是生存项</h3><p>先算同屏层数再决定实现。同屏 10 个 shader 会崩——层数 × 重绘频率才是崩溃根源。</p></div>
     </div>
   </section>
@@ -242,7 +242,7 @@
     <div class="stack">
       <div class="layer glass"><div class="idx">01</div><div><div class="t">背景层 · Aurora 三光斑</div><div class="d">蓝 / 粉 / 青，周期 4.4 / 4.8 / 3.6 秒互质——只动合成层，零重绘</div></div></div>
       <div class="layer glass"><div class="idx">02</div><div><div class="t">内容层 · 卡片与列表</div><div class="d">采样 bgBackdrop（纯背景），不采样内容——避免递归</div></div></div>
-      <div class="layer glass"><div class="idx">03</div><div><div class="t">浮层 · 顶栏 / 底栏 / 弹窗</div><div class="d">顶栏真模糊 + 羽化，底栏自绘玻璃 + 胶囊，弹窗真折射 + 二次导出 backdrop</div></div></div>
+      <div class="layer glass"><div class="idx">03</div><div><div class="t">浮层 · 顶栏 / 底栏 / 弹窗</div><div class="d">顶栏真模糊 + 羽化，底栏与胶囊都走库效果链，弹窗真折射 + 二次导出 backdrop</div></div></div>
       <div class="layer glass"><div class="idx">04</div><div><div class="t">反馈层 · Toast / 按压 / 震动</div><div class="d">Toast 用 Popup 保证盖在弹窗之上；点击异常统一兜底不杀进程</div></div></div>
     </div>
   </section>
@@ -255,7 +255,7 @@
     </div>
     <div class="grid2">
       <div class="impl glass"><span class="tag">backdrop 2.0.2</span><h3>liquidGlassSurface</h3><p>lens + blur + 自写 AGSL + 高光；缩放走 <code>layerBlock</code>。参数 <code>refract</code> / <code>frost</code> / <code>veilAlpha</code>。</p><div class="when">用于：弹窗、大浮层、底栏胶囊</div></div>
-      <div class="impl glass"><span class="tag">自绘 · 零离屏</span><h3>glassBar</h3><p>纯 Canvas 画五层渐变，静止不动。外沿白边 0.46→0.07，给 shader 彩边让路。</p><div class="when">用于：底栏本体</div></div>
+      <div class="impl glass"><span class="tag">底栏 · 当前实现</span><h3>底栏本体</h3><p>也走 liquidGlassSurface：refract 22、depth 开、白膜归零、frost 仅 0.06。旧自绘 glassBar 已废弃无调用点。</p><div class="when">用于：底栏本体（导出给胶囊采样）</div></div>
       <div class="impl glass"><span class="tag">平面自绘</span><h3>liquidGlassChip</h3><p>一张薄面 + 一条 1dp 细边。白膜按状态 0.06 / 0.10 / 0.16 / 0.20 分档。</p><div class="when">用于：所有按钮、一堆小件</div></div>
       <div class="impl glass"><span class="tag">自写 AGSL ×3</span><h3>彩边 / 颗粒 / 扫光</h3><p>边缘彩边仅按下挂、磨砂颗粒常驻（胶囊关）、按下扫光画在内容之上。各带永久降级标记。</p><div class="when">用于：GlassShaders + GlassPressSweep</div></div>
     </div>

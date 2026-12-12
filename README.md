@@ -76,12 +76,12 @@
 
 | 实现 | 机制 | 用在哪 |
 |---|---|---|
-| `liquidGlassSurface` | backdrop 2.0 效果链：lens + blur + 自写 AGSL + 高光；缩放走 `layerBlock` | 弹窗、大浮层、**底栏胶囊（2.0 后改回库实现）** |
-| `glassBar` | 纯 Canvas 自绘、零离屏 | 底栏本体（静止，不缩放） |
+| `liquidGlassSurface` | backdrop 2.0 效果链：lens + blur + 自写 AGSL + 高光；胶囊缩放走 `layerBlock` | **弹窗、底栏本体、胶囊、悬浮钮——当前唯一在用的玻璃** |
+| ~~`glassBar`~~ | ~~纯 Canvas 自绘~~ | **已废弃，无调用点**（函数和注释还在源码里，别被带偏） |
 | `liquidGlassChip` | 平面自绘，一层面 + 一条 1dp 细边 | 所有按钮、小件 |
 | `glassPanel` | 白 `0.05` 底 + 白 `0.11` 边 + 20dp 圆角 | 卡片、分组容器 |
 
-选择口诀（2.0 后修订）：**静止的细长条 → 自绘；需要缩放/折射的大块和胶囊 → 库效果链 + layerBlock；一堆小按钮 → 平面。**
+选择口诀（2.0 后修订）：**需要折射/缩放的玻璃 → 统一 `liquidGlassSurface`；一堆小按钮 → 平面自绘；分组框 → 淡框。**
 
 **自写 AGSL 三件套**（2.0 挂在效果链上，各有永久降级标记）：边缘彩边 `GLASS_RIM_CHROMA_AGSL`（仅按下）、磨砂颗粒 `GLASS_GRAIN_AGSL`（常驻，胶囊关）、按下扫光 `rememberPressSweep`（`onDrawFront`）。
 

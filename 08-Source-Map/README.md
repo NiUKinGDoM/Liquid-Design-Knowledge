@@ -53,6 +53,10 @@
 | Aurora 三光斑 | `Aurora.kt:24-144` | 1:1 搬 Web |
 | 胶囊形变 | `AppChrome.kt:145-160` `pillScale` | ★满压 1.5417，stretch ±0.12 / squash ±0.05 |
 | ★底栏尺寸/图标 | `AppChrome.kt:299-314,419` | 60dp / 19dp 图标 / 9sp 字 |
+| ★顶栏实测尺寸 | `AppChrome.kt:799-811` `TopBarRowHeight=42` / `TopBarFeather=14` | 注释留着旧值 50/22/68，以常量为准 |
+| ★顶栏白膜峰值 | `AppChrome.kt:939` `peak = 0.34/0.26` | 旧文档 0.30/0.16 已过期 |
+| ★玻璃实参三处 | `AppChrome.kt:455`（钮 12）/ `501`（底栏 22, veil 0）/ `736`（胶囊 14, layerBlock） | 唯一在用的玻璃实现 |
+| ★glassBar 零调用点 | `LiquidGlass.kt:570` 定义 + `AppChrome.kt:73` import | 函数/注释过期，实际没人调 |
 | 顶栏羽化 | `AppChrome.kt:779+` | 用户嫌丑后重做 |
 | 点击兜底 | `SafeTap.kt:11-30` | 防闪退 |
 | Toast Popup | `Toast.kt:91-96` | 盖在弹窗之上 |
